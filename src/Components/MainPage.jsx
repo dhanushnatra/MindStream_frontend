@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import trash from "../assets/trash.png";
+import send from "../assets/send.png";
+
 function DragSection() {
-  const [file, setFile] = useState(null);
   const [fileslist, setFileslist] = useState([]);
   const fetchFiles = async () => {
     try {
@@ -27,7 +29,7 @@ function DragSection() {
   }, []);
   useEffect(() => {
     console.log("Files list updated:", fileslist);
-  }, [file]);
+  }, [fileslist]);
   return (
     <div className="fixed h-screen w-70 bg-slate-800 left-0 top-0 z-20 ">
       <div className="flex flex-col p-4 border-b border-gray-700 gap-2 mx-3">
@@ -37,45 +39,62 @@ function DragSection() {
         </p>
       </div>
       <div
-        className="flex flex-col gap-4 mt-10 h-20 scroll-auto"
+        className="ml-2 border-slate-500 rounded-4xl py-2 flex flex-col gap-4 mt-10 h-20 scroll-auto border-2"
         style={{
           maxHeight: "70vh",
           overflowY: "scroll",
           scrollbarWidth: "thin",
           overflowX: "hidden",
           paddingRight: "10px",
-          width: "100%",
+          width: "90%",
           height: "200px",
           boxSizing: "content-box",
+          scrollbarColor: "transparent transparent",
         }}
       >
         <span className="text-sm text-gray-100 ml-10">Files</span>
-        {fileslist.map((file, index) => (
-          <div
-            key={index}
-            className="flex flex-row justify-between bg-gray-700 px-2 py-2 items-center rounded-md w-60 mx-5 h-7 text-white"
-          >
-            <span className="text-sm">{file}</span>
-            <img
-              src="https://img.icons8.com/?size=100&id=9lB4p3bBjCNX&format=png&color=000000"
-              alt="fileIcon"
-              className="w-4"
-              onClick={async () => {
-                const response = await fetch(
-                  `http://localhost:8000/file/delete/${file}`,
-                  {
-                    method: "DELETE",
-                  }
-                );
-                if (response.ok) {
-                  fetchFiles();
-                } else {
-                  console.error("Error deleting file");
-                }
-              }}
-            />
+        {fileslist.length === 0 ? (
+          <div className="text-gray-500 text-sm italic ml-10">
+            No files uploaded
           </div>
-        ))}
+        ) : (
+          fileslist.map((file, index) => (
+            <div
+              key={index}
+              className="flex flex-row justify-between bg-gray-700 pl-4 pr-2 py-2 items-center w-56 mx-5 h-9 text-white cursor-pointer rounded-2xl hover:bg-gray-600"
+            >
+              <span
+                className="text-sm"
+                onClick={() => {
+                  window.open(
+                    `http://localhost:8000/file/download/${file}`,
+                    "_blank"
+                  );
+                }}
+              >
+                {file}
+              </span>
+              <img
+                src={trash}
+                alt="fileIcon"
+                className="w-6 mx-2 cursor-pointer"
+                onClick={async () => {
+                  const response = await fetch(
+                    `http://localhost:8000/file/delete/${file}`,
+                    {
+                      method: "DELETE",
+                    }
+                  );
+                  if (response.ok) {
+                    fetchFiles();
+                  } else {
+                    console.error("Error deleting file");
+                  }
+                }}
+              />
+            </div>
+          ))
+        )}
       </div>
       <div className="absolute bottom-10 flex flex-col gap-4 items-center">
         <input
@@ -84,16 +103,10 @@ function DragSection() {
           accept=".pdf"
           multiple={false}
           className="file:bg-slate-200 file:px-3 file:py-1 file:rounded-md file:border-0 file:text-sm file:cursor-pointer file:text-slate-900 hover:file:bg-blue-100 ml-5 text-white bg-slate-700 px-3 py-2 rounded-md w-60"
-          onChange={(e) => {
-            setFile(e.target.files[0]);
-          }}
-        />
-        <button
-          className="text-sm italic text-gray-50 hover:text-gray-200 border-2 px-3 py-1 ml-5 w-40"
-          onClick={async () => {
-            if (file) {
+          onChange={async (e) => {
+            if (e.target.files[0]) {
               const formData = new FormData();
-              formData.append("file", file);
+              formData.append("file", e.target.files[0]);
               const response = await fetch(
                 "http://localhost:8000/file/uploadfile/",
                 {
@@ -102,16 +115,13 @@ function DragSection() {
                 }
               );
               if (response.ok) {
-                setFile(null);
                 fetchFiles();
               } else {
                 console.error("Error uploading file");
               }
             }
           }}
-        >
-          Upload
-        </button>
+        />
       </div>
     </div>
   );
@@ -127,6 +137,7 @@ function QuestionDiv({
   const handleKeyDown = async (e) => {
     if (e.key === "Enter") {
       setInitQ(false);
+      setshowVideo(false);
       e.preventDefault();
       const response = await fetch("http://localhost:8000/ask/", {
         method: "POST",
@@ -149,17 +160,10 @@ function QuestionDiv({
     }
   };
   useEffect(() => {
-    document
-      .getElementById("question-div")
-      .scrollIntoView({ behavior: "smooth" });
-    const input = document
-      .getElementById("question-div")
-      .querySelector("input");
-    if (input) {
-      input.focus();
-      handleKeyDown();
-      input.addEventListener("keydown", handleKeyDown);
-    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, []);
 
   return (
@@ -178,16 +182,14 @@ function QuestionDiv({
         }}
         onChange={(e) => setQuestion(e.target.value)}
       />
-      <button className="p-1 text-white rounded-md z-1 mr-4">
-        <img
-          src="https://img.icons8.com/?size=100&id=85891&format=png&color=FFFFFF"
-          alt="sendIcon"
-          className="w-8"
-          onClick={() => {
-            setInitQ(false);
-            handleKeyDown();
-          }}
-        />
+      <button
+        className="p-1 text-white rounded-md z-1 mr-4"
+        onClick={() => {
+          setInitQ(false);
+          handleKeyDown();
+        }}
+      >
+        <img src={send} alt="sendIcon" className="w-8" />
       </button>
     </div>
   );
@@ -208,7 +210,7 @@ function MainPage() {
   }, [showVideo]);
 
   return (
-    <div className="flex flex-col items-center justify-center h-screen bg-gray-900 ">
+    <div className="flex flex-col items-center justify-center h-screen  ">
       <DragSection />
       {initQ ? (
         <QuestionDiv
@@ -243,18 +245,45 @@ function MainPage() {
                 Your browser does not support the video tag.
               </video>
               <div
-                className="text-white py-3 px-4 rounded-3xl text-lg font-semibold mt-5 ml-10 w-200 bg-slate-700"
-                style={{ maxWidth: "800px" }}
+                className="text-white py-3 px-4 rounded-3xl text-sm font-semibold mt-5 ml-10 w-200 bg-slate-700"
+                style={{
+                  maxWidth: "800px",
+                  maxHeight: "250px",
+                  overflowY: "auto",
+                  wordBreak: "break-word",
+                }}
               >
                 {data["data"]["text"]}
               </div>
             </div>
           ) : (
-            <div className="flex flex-col justify-center items-center mt-20">
-              <div className="loader ease-linear rounded-full border-8 border-t-8 border-gray-200 h-32 w-32"></div>
-              <p className="text-gray-400 text-lg font-semibold mt-10">
-                Generating video from your notes...
-              </p>
+            <div className="flex flex-col items-center mt-20">
+              {/* Cool animated loader */}
+              <div className="relative mb-4">
+                <div className="w-16 h-16">
+                  <span className="absolute top-0 left-0 w-16 h-16 rounded-full bg-gradient-to-tr from-blue-500 via-purple-500 to-pink-500 animate-spin-slow opacity-70"></span>
+                  <span className="absolute top-2 left-2 w-12 h-12 rounded-full bg-gray-900"></span>
+                  <span className="absolute top-4 left-4 w-4 h-4 rounded-full bg-blue-400 animate-pulse"></span>
+                </div>
+                <style>{`
+                    .animate-spin-slow {
+                      animation: spin 1.5s linear infinite;
+                    }
+                    @keyframes spin {
+                      0% { transform: rotate(0deg); }
+                      100% { transform: rotate(360deg); }
+                    }
+                  `}</style>
+              </div>
+              <div
+                id="videoDiv"
+                className="text-gray-400 text-lg font-semibold"
+              >
+                Generating video...
+              </div>
+              <div className="text-gray-500 text-sm italic mt-2">
+                This may take up to 30 seconds
+              </div>
             </div>
           )}
         </div>
